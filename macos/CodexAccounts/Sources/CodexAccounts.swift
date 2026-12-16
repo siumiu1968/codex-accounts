@@ -902,12 +902,8 @@ private func runProcess(
     process.terminationHandler = nil
     outputPipe.fileHandleForReading.readabilityHandler = nil
     if processExited {
-        let remaining = outputPipe.fileHandleForReading.readDataToEndOfFile()
-        if !remaining.isEmpty {
-            lock.lock()
-    appendBoundedOutput(remaining)
-            lock.unlock()
-        }
+        // The same helper owns the lock for both streamed and trailing bytes.
+        appendBoundedOutput(outputPipe.fileHandleForReading.readDataToEndOfFile())
     }
 
     lock.lock()
@@ -2799,7 +2795,11 @@ struct AccountsRootView: View {
             normalizeUsageRecord()
             reconcileUsageSession()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                refreshProfiles(showLoading: false)
+                if autoRefresh {
+                    refreshProfilesForAutoQuota()
+                } else {
+                    refreshProfiles(showLoading: false)
+                }
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
                 keepAwake.refreshState(force: true)
@@ -6996,14 +6996,14 @@ struct AccountsRootView: View {
         let defaultName = nextDefaultAccountName()
         guard let name = promptForAccountName(
             title: tr("新增帳戶", "New Account"),
-            message: tr("建立全新空白 profile；唔會自動同步舊對話。", "Create a new blank profile; old conversations will not sync automatically."),
+            message: tr("新帳戶會共用這部 Mac 的對話、記憶和 AGENTS.md。刪除共用對話會影響所有共用帳戶。", "This profile will share local chats, memories and AGENTS.md. Deleting a shared chat removes it from all shared profiles."),
             defaultName: defaultName
         ) else { return }
         runBackground(tr("建立帳戶...", "Creating account...")) {
             var environment = ProcessInfo.processInfo.environment
             environment["CODEX_SHARED_SESSIONS"] = "0"
             environment["CODEX_SYNC_THREAD_HISTORY"] = "0"
-            return runCodexScript(scriptPath, ["init-account", name], wait: true, timeout: 60, environment: environment)
+            return runCodexScript(scriptPath, ["init-account", name, "--shared"], wait: true, timeout: 60, environment: environment)
         } completion: { result in
             guard result.0 == 0 else {
                 alertMessage(tr("建立帳戶失敗", "Could Not Create Account"), result.1)
@@ -7073,6 +7073,7 @@ struct AccountsRootView: View {
             }
 
             var launchEnvironment = ProcessInfo.processInfo.environment
+            launchEnvironment["CODEX_ACCOUNTS_AUTO_SYNC"] = autoSync || syncBeforeLaunch ? "1" : "0"
             launchEnvironment["CODEX_PRELAUNCH_SYNC"] = syncBeforeLaunch ? "1" : "0"
             launchEnvironment["CODEX_SHARED_SESSIONS"] = sharesLocalHistory ? "1" : "0"
             launchEnvironment["CODEX_SYNC_THREAD_HISTORY"] = syncBeforeLaunch && sharesLocalHistory ? "1" : "0"
@@ -7189,7 +7190,7 @@ struct AccountsRootView: View {
                 environment["CODEX_FAST_SYNC_PLUGIN_PAYLOADS"] = "0"
                 environment["CODEX_SYNC_PLUGIN_PAYLOADS"] = "0"
             }
-            return runCodexScript(scriptPath, ["sync-history-once"], wait: true, timeout: silent ? 35 : 60, environment: environment)
+            return runCodexScript(scriptPath, ["sync-history-once"], wait: true, timeout: 600, environment: environment)
         } completion: { result in
             isSyncing = false
             let time = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .short)
@@ -7250,7 +7251,7 @@ struct AccountsRootView: View {
             let linkResult = runCodexScript(scriptPath, ["link-all-history"], wait: true, timeout: 60, environment: environment)
             guard linkResult.0 == 0 else { return linkResult }
             environment["CODEX_SYNC_THREAD_HISTORY"] = "1"
-            return runCodexScript(scriptPath, ["sync-history-once"], wait: true, timeout: 60, environment: environment)
+            return runCodexScript(scriptPath, ["sync-history-once"], wait: true, timeout: 600, environment: environment)
         } completion: { result in
             statusText = result.0 == 0
                 ? tr("已同步共享 Profile；私人 Profile 已略過", "Shared profiles synced; private profiles skipped")
@@ -13816,6 +13817,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let processArguments = [scriptPath] + arguments
         var environment = ProcessInfo.processInfo.environment
         environment["CODEX_SHARED_SESSIONS"] = "1"
+        environment["CODEX_ACCOUNTS_AUTO_SYNC"] = (UserDefaults.standard.object(forKey: "autoSync") as? Bool) == false ? "0" : "1"
         let command = arguments.first ?? ""
         if ["launch-account", "sync-once", "sync-history-once", "sync-account", "sync-account-for-launch", "sync-loop", "sync-history-loop"].contains(command) {
             environment["CODEX_SYNC_THREAD_HISTORY"] = "1"
@@ -13933,7 +13935,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let alert = NSAlert()
         alert.messageText = appTr("新增帳戶", "New Codex Account")
-        alert.informativeText = appTr("輸入 profile 名；會建立全新空白 profile，唔會自動同步舊對話。", "Enter a profile name. This creates a new blank profile without automatically syncing old conversations.")
+        alert.informativeText = appTr("新帳戶會共用這部 Mac 的對話、記憶和 AGENTS.md。刪除共用對話會影響所有共用帳戶。", "This profile will share local chats, memories and AGENTS.md. Deleting a shared chat removes it from all shared profiles.")
         alert.addButton(withTitle: appTr("建立並打開", "Create and Open"))
         alert.addButton(withTitle: appTr("取消", "Cancel"))
 
@@ -13945,7 +13947,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let rawName = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !rawName.isEmpty else { return }
 
-        let initResult = runScript(["init-account", rawName], wait: true)
+        let initResult = runScript(["init-account", rawName, "--shared"], wait: true)
         if initResult.0 != 0 {
             showMessage(appTr("建立帳戶失敗", "Could Not Create Account"), initResult.1)
             return

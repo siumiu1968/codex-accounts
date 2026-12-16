@@ -15,6 +15,7 @@ mkdir -p "$MACOS" "$RESOURCES"
 cp "$SRC_DIR/Info.plist" "$CONTENTS/Info.plist"
 cp "$ROOT_DIR/scripts/codex_multi_account.zsh" "$RESOURCES/codex_multi_account.zsh"
 chmod +x "$RESOURCES/codex_multi_account.zsh"
+cp "$ROOT_DIR/scripts/sidebar_sync.py" "$ROOT_DIR/scripts/sync_profile_preferences.py" "$RESOURCES/"
 cp "$ROOT_DIR/scripts/sync_paginated_history.py" "$RESOURCES/sync_paginated_history.py"
 cp "$ROOT_DIR/scripts/storage_review_layout.py" "$RESOURCES/storage_review_layout.py"
 

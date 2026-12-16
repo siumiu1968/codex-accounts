@@ -10,6 +10,12 @@ Codex Accounts 是一个非官方 macOS 工具，用来管理多个 Codex / Open
 
 > 图片只使用虚构的 profile 名称、路径、额度和 token 数字，不包含真实账号资料。
 
+## 在这台 Mac 上共享对话
+
+[下载 macOS 版](https://github.com/siumiu1968/codex-accounts/releases/latest/download/Codex-Accounts-macOS.zip)，安装支持 Codex 的 ChatGPT 或 Codex 桌面版，然后在 Codex Accounts 中添加账号，分别登录自己的账号。请只在相互信任的账号之间共享数据。
+
+开启自动同步后，每次从 Codex Accounts 打开共享账号都会检查更新。程序运行期间也会每 10 分钟同步。共享范围包括本机对话、标题、置顶、分区、记忆和 `AGENTS.md`。**在任一共享账号删除对话，都会影响其他共享账号。** 私人账号不参与同步，登录信息保持独立。旧版桌面程序可能不支持部分同步功能。
+
 ## 4.0.1 更新
 
 - 繁体中文、简体中文和日语界面完整翻译；以前只是由粤语逐词替换，现在全部界面文字都有正式翻译。
@@ -112,7 +118,7 @@ Codex Accounts 是一个非官方 macOS 工具，用来管理多个 Codex / Open
 
 ## 安装
 
-系统要求：macOS 14 或更高版本，Apple Silicon 或 Intel。另外需要 `jq`（macOS 15 及以上已内置；macOS 14 可用 `brew install jq`）和 Python 3（`xcode-select --install`）。
+系统要求：macOS 14 或更高版本，Apple Silicon 或 Intel。另外需要 `jq`（macOS 15 及以上已内置；macOS 14 可用 `brew install jq`）和 Python 3.9+（`xcode-select --install`）。
 
 1. 到 [Releases](https://github.com/siumiu1968/codex-accounts/releases) 下载 `Codex-Accounts-macOS.zip`。
 2. 解压后把 `Codex Accounts.app` 移到 `/Applications`。

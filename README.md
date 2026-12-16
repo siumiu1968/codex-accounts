@@ -18,6 +18,12 @@
 
 Codex Accounts 是一個 macOS 小工具，用來管理多個 Codex / OpenAI 帳戶。它會為每個 profile 開一個獨立的 Codex desktop 視窗，並分開 `CODEX_HOME` 和 Electron `user-data-dir`，所以不同 profile 可以保持不同登入狀態，不需要反覆登出登入。
 
+### 在這部 Mac 共用對話
+
+[下載 macOS 版](https://github.com/siumiu1968/codex-accounts/releases/latest/download/Codex-Accounts-macOS.zip)，安裝支援 Codex 的 ChatGPT 或 Codex 桌面版，然後在 Codex Accounts 新增帳戶，逐一登入自己的帳號。請只在互相信任的帳戶之間共用資料。
+
+開啟自動同步後，每次從 Codex Accounts 打開共用帳戶都會檢查更新。程式執行期間亦會每 10 分鐘同步。共用範圍包括本機對話、標題、置頂、分區、記憶和 `AGENTS.md`。**在任何共用帳戶刪除對話，都會影響其他共用帳戶。** 私人帳戶不參與同步，登入資料保持獨立。舊版桌面程式可能不支援部分同步功能。
+
 ### V4.0.1 更新介紹
 
 繁體中文、簡體中文同日本語介面完整翻譯。以前呢三種語言只係由廣東話逐個詞替換，好多句子冇變；而家全部介面文字都有正式翻譯，包括菜單、提示、主題名稱同數字單位。
@@ -169,7 +175,7 @@ V2.3.0 重點修復長時間使用後偶發卡死嘅問題。外部 Codex script
 
 ### 安裝
 
-系統需求：macOS 14 或以上，Apple Silicon 或 Intel。另外需要 `jq`（macOS 15 或以上已內置；macOS 14 可以用 `brew install jq`）同 Python 3（裝 Apple 嘅 Command Line Tools 就有：`xcode-select --install`）。缺少時 app 會喺畫面提示。
+系統需求：macOS 14 或以上，Apple Silicon 或 Intel。另外需要 `jq`（macOS 15 或以上已內置；macOS 14 可以用 `brew install jq`）同 Python 3.9+（裝 Apple 嘅 Command Line Tools 就有：`xcode-select --install`）。缺少時 app 會喺畫面提示。
 
 1. 到 [Releases](https://github.com/siumiu1968/codex-accounts/releases) 下載 `Codex-Accounts-macOS.zip`。
 2. 解壓後把 `Codex Accounts.app` 移到 `/Applications`。
@@ -230,6 +236,12 @@ More profiles: ~/Library/Application Support/Codex Accounts/<profile-name>
 ## 简体中文
 
 Codex Accounts 是一个 macOS 小工具，用来管理多个 Codex / OpenAI 账号。它会为每个 profile 打开一个独立的 Codex desktop 窗口，并分开 `CODEX_HOME` 和 Electron `user-data-dir`，所以不同 profile 可以保持不同登录状态，不需要反复登出登录。
+
+### 在这台 Mac 上共享对话
+
+[下载 macOS 版](https://github.com/siumiu1968/codex-accounts/releases/latest/download/Codex-Accounts-macOS.zip)，安装支持 Codex 的 ChatGPT 或 Codex 桌面版，然后在 Codex Accounts 中添加账号，分别登录自己的账号。请只在相互信任的账号之间共享数据。
+
+开启自动同步后，每次从 Codex Accounts 打开共享账号都会检查更新。程序运行期间也会每 10 分钟同步。共享范围包括本机对话、标题、置顶、分区、记忆和 `AGENTS.md`。**在任一共享账号删除对话，都会影响其他共享账号。** 私人账号不参与同步，登录信息保持独立。旧版桌面程序可能不支持部分同步功能。
 
 ### V4.0.1 更新介绍
 
@@ -378,7 +390,7 @@ V2.3.0 重点修复长时间使用后偶发卡死的问题。外部 Codex script
 
 ### 安装
 
-系统要求：macOS 14 或更高版本，Apple Silicon 或 Intel。另外需要 `jq`（macOS 15 及以上已内置；macOS 14 可用 `brew install jq`）和 Python 3（安装 Apple 的 Command Line Tools 即可：`xcode-select --install`）。缺少时 app 会在界面提示。
+系统要求：macOS 14 或更高版本，Apple Silicon 或 Intel。另外需要 `jq`（macOS 15 及以上已内置；macOS 14 可用 `brew install jq`）和 Python 3.9+（安装 Apple 的 Command Line Tools 即可：`xcode-select --install`）。缺少时 app 会在界面提示。
 
 1. 到 [Releases](https://github.com/siumiu1968/codex-accounts/releases) 下载 `Codex-Accounts-macOS.zip`。
 2. 解压后把 `Codex Accounts.app` 移到 `/Applications`。
@@ -439,6 +451,12 @@ More profiles: ~/Library/Application Support/Codex Accounts/<profile-name>
 ## English
 
 Codex Accounts is a macOS helper app for managing multiple Codex / OpenAI accounts. It opens each profile in a separate Codex desktop window with its own `CODEX_HOME` and Electron `user-data-dir`, so different profiles can stay signed in to different accounts without constant logouts.
+
+### Share conversations on this Mac
+
+[Download the macOS app](https://github.com/siumiu1968/codex-accounts/releases/latest/download/Codex-Accounts-macOS.zip) and install a compatible Codex or ChatGPT desktop app. Add profiles in Codex Accounts and sign in to each with your own account. Only share data between accounts you trust.
+
+With auto-sync enabled, Codex Accounts checks for changes when you open a shared profile and every 10 minutes while the manager is running. Shared profiles sync local conversations, titles, pins, sections, memories and `AGENTS.md`. **Deleting a shared conversation affects every shared profile.** Private profiles are excluded and sign-ins stay separate. Older desktop clients may lack some sync features.
 
 ### V4.0.1 Update
 
@@ -589,7 +607,7 @@ V2.3.0 fixes an intermittent freeze that could appear after the app had been run
 
 ### Install
 
-System requirements: macOS 14 or later, Apple Silicon or Intel. The app also needs `jq` (included from macOS 15; on macOS 14 use `brew install jq`) and Python 3 (it comes with Apple's Command Line Tools: `xcode-select --install`). The app tells you on screen if either is missing.
+System requirements: macOS 14 or later, Apple Silicon or Intel. The app also needs `jq` (included from macOS 15; on macOS 14 use `brew install jq`) and Python 3.9+ (it comes with Apple's Command Line Tools: `xcode-select --install`). The app tells you on screen if either is missing.
 
 1. Download `Codex-Accounts-macOS.zip` from [Releases](https://github.com/siumiu1968/codex-accounts/releases).
 2. Unzip it and move `Codex Accounts.app` to `/Applications`.

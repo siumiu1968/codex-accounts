@@ -233,7 +233,7 @@ Usage:
   scripts/codex_multi_account.zsh restore-openai-config-home <CODEX_HOME>
   scripts/codex_multi_account.zsh repair-compactions <account-name>
   scripts/codex_multi_account.zsh sync-loop
-  scripts/codex_multi_account.zsh init-account <account-name>
+  scripts/codex_multi_account.zsh init-account <account-name> [--shared]
   scripts/codex_multi_account.zsh init-shared-account <account-name>
   scripts/codex_multi_account.zsh launch-account <account-name> [display-name]
   scripts/codex_multi_account.zsh launch-account-nosync <account-name> [display-name]
@@ -1765,7 +1765,7 @@ preferred_openai_model_for_home() {
   local home_dir="$1"
   local config_file="$home_dir/config.toml"
   local cache_file="$home_dir/models_cache.json"
-  local codex_bin="$CODEX_APP/Contents/Resources/codex"
+  local codex_bin="$(bundled_codex_cli)"
   local current_model current_provider selected
 
   if [[ -f "$config_file" ]]; then
@@ -2723,7 +2723,7 @@ sanitize_account_name() {
   local raw="$1"
   local clean=""
   clean="$(printf '%s' "$raw" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9._-]+/-/g; s/^-+//; s/-+$//')"
-  if [[ -z "$clean" ]]; then
+  if [[ -z "$clean" || "$clean" == "." || "$clean" == ".." ]]; then
     echo "Invalid account name: $raw" >&2
     exit 2
   fi
@@ -2953,15 +2953,11 @@ init_account() {
     echo "The opencodex-lab profile name is reserved for the managed OpenCodex Lab." >&2
     return 2
   fi
+  if [[ -e "$home_dir" || -L "$home_dir" || -e "$app_data" || -L "$app_data" ]]; then
+    echo "A profile with this name already exists. Choose a new name." >&2
+    return 2
+  fi
   rm -f "$ACCOUNTS_ROOT/.deleted-$(sanitize_account_name "$name")"
-
-  if [[ "$home_dir" == "$PRIMARY_CODEX_HOME" ]]; then
-    echo "Account 1 already exists: $PRIMARY_CODEX_HOME"
-    return 0
-  fi
-  if profile_owns_shared_sessions "$home_dir"; then
-    storage_review_layout rollback "$name" || return $?
-  fi
 
   mkdir -p "$home_dir" "$app_data"
   remove_shared_history_links_for_blank_account "$home_dir"
@@ -2969,10 +2965,13 @@ init_account() {
   mkdir -p "$home_dir/sessions" "$home_dir/shell_snapshots"
   [[ -e "$home_dir/session_index.jsonl" || -L "$home_dir/session_index.jsonl" ]] || : > "$home_dir/session_index.jsonl"
   set_history_mode_for_home "$home_dir" private
-  link_history_for "$name" >/dev/null
-  local history_mode="shared"
+  local history_mode="private"
+  if [[ "${2:-}" == "--shared" ]]; then
+    link_history_for "$name" >/dev/null || return $?
+    history_mode="shared"
+  fi
 
-  echo "Initialized shared account:"
+  echo "Initialized account:"
   echo "  name: $(sanitize_account_name "$name")"
   echo "  CODEX_HOME: $home_dir"
   echo "  app data: $app_data"
@@ -3633,7 +3632,7 @@ fetch_usage_summary_via_app_server() {
   local home_dir="$1"
   local cache_file="$2"
   local auth_file="$home_dir/auth.json"
-  local codex_bin="$CODEX_APP/Contents/Resources/codex"
+  local codex_bin="$(bundled_codex_cli)"
   local timeout_seconds="$APP_SERVER_USAGE_TIMEOUT_SECONDS"
   local init_request initialized_notification rate_request line raw_summary error_message server_pid deadline remaining
   local -a app_server_env
@@ -3663,7 +3662,9 @@ fetch_usage_summary_via_app_server() {
     )
   fi
 
-  coproc env "${app_server_env[@]}" "$codex_bin" -c 'mcp_servers={}' -c 'plugins={}' app-server --listen stdio:// 2>/dev/null
+  local -a server_transport=(--listen stdio://)
+  [[ "$codex_bin" == */CodexCLI.app/Contents/MacOS/codex ]] && server_transport=(--stdio)
+  coproc env "${app_server_env[@]}" "$codex_bin" -c 'mcp_servers={}' -c 'plugins={}' app-server "${server_transport[@]}" 2>/dev/null
   server_pid=$!
 
   print -p -- "$init_request" 2>/dev/null || true
@@ -5054,6 +5055,7 @@ for home, path, data in states:
 PY
 }
 
+CODEX_SIDEBAR_HELPER="${0:A:h}/sidebar_sync.py"
 CODEX_PAGINATED_HISTORY_HELPER="${0:A:h}/sync_paginated_history.py"
 CODEX_STORAGE_REVIEW_HELPER="${0:A:h}/storage_review_layout.py"
 
@@ -6063,6 +6065,32 @@ sync_once() {
   CODEX_SYNC_LOCK_MAX_WAITS="$CODEX_AUTO_SYNC_LOCK_MAX_WAITS" with_sync_lock sync_selected_homes "${homes[@]}"
 }
 
+# Use the CLI shipped with the selected desktop app, including the unified
+# ChatGPT bundle. Keep the same path resolution for usage and history.
+bundled_codex_cli() {
+  local resources="$CODEX_APP/Contents/Resources"
+  local tool="$resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
+  [[ -x "$tool" ]] || tool="$resources/codex"
+  [[ -x "$tool" ]] && printf '%s\n' "$tool"
+  return 0
+}
+
+sync_shared_sidebar() {
+  local target="${1:-}" tool
+  local -a all_homes shared_homes
+  [[ -f "$CODEX_SIDEBAR_HELPER" ]] || return 0
+  all_homes=("${(@f)$(collect_account_homes)}")
+  shared_homes=("${(@f)$(shared_history_homes "${all_homes[@]}")}")
+  shared_homes=("${(@f)$(non_opencodex_payload_homes "${shared_homes[@]}")}")
+  (( ${#shared_homes[@]} > 1 )) || return 0
+  tool="$(bundled_codex_cli)"
+  APP_DATA_ROOT="$APP_DATA_ROOT" SHARED_SESSIONS_DIR="$SHARED_SESSIONS_DIR" \
+    SYNC_LOCK_DIR="$SYNC_LOCK_DIR" SHARED_MEMORY_DIR="$SHARED_MEMORY_DIR" \
+    CODEX_HISTORY_ANCHOR_HOME="$CODEX_HISTORY_ANCHOR_HOME" \
+    CODEX_HISTORY_MODE_MARKER_NAME="$CODEX_HISTORY_MODE_MARKER_NAME" \
+    CODEX_SIDEBAR_CLI="$tool" python3 -B "$CODEX_SIDEBAR_HELPER" "$target" "${shared_homes[@]}"
+}
+
 sync_history_once() {
   require_rsync
   ensure_dirs
@@ -6073,7 +6101,8 @@ sync_history_once() {
     homes+=("$home_dir")
   done < <(collect_account_homes)
 
-  CODEX_SYNC_LOCK_MAX_WAITS="$CODEX_AUTO_SYNC_LOCK_MAX_WAITS" with_sync_lock sync_history_selected_homes "${homes[@]}"
+  CODEX_SYNC_LOCK_MAX_WAITS="$CODEX_AUTO_SYNC_LOCK_MAX_WAITS" with_sync_lock sync_history_selected_homes "${homes[@]}" || return $?
+  sync_shared_sidebar
 }
 
 sync_history_loop() {
@@ -6584,6 +6613,13 @@ launch_account() {
     restore_account1_visible_thread_model_providers_for_home "$home_dir"
   fi
 
+  # Ordinary opens (including menu bar opens) also reconcile the destination.
+  # An uninitialized profile needs the desktop to create its native database.
+  local refresh_sidebar=0
+  if [[ "$history_mode" == "shared" && "${CODEX_ACCOUNTS_AUTO_SYNC:-1}" == "1" ]]; then
+    refresh_sidebar=1
+    sync_shared_sidebar "$home_dir" >/dev/null || sync_debug "Will retry sidebar after launch"
+  fi
   echo "Launching Codex profile..."
   echo "  account=$(sanitize_account_name "$name")"
   echo "  app=$CODEX_APP"
@@ -6635,6 +6671,16 @@ launch_account() {
     return 1
   fi
 
+  if (( refresh_sidebar )); then
+    # Run outside the launch queue so first-time imports can finish without
+    # delaying sign-in. Retry once after recently written sessions settle.
+    (
+      sleep 4
+      sync_shared_sidebar || true
+      sleep 32
+      sync_shared_sidebar
+    ) </dev/null >/dev/null 2>&1 &!
+  fi
   echo "Started Codex profile."
 }
 
@@ -6763,7 +6809,7 @@ recover_shared_history_backups_from_home() {
   local account_home="$1"
   local backup_root="$account_home/backups"
 
-  [[ "${CODEX_RECOVER_HISTORY_BACKUPS:-1}" == "1" ]] || return 0
+  [[ "${CODEX_RECOVER_HISTORY_BACKUPS:-0}" == "1" ]] || return 0
   [[ -d "$backup_root" ]] || return 0
   command -v python3 >/dev/null 2>&1 || return 0
 
@@ -7098,6 +7144,13 @@ link_history_for_unlocked() {
   fi
 
   mkdir -p "$account_home"
+  # A clean installation may still have a standalone primary sessions folder.
+  # Only attach it while idle. An open primary will attach on its next launch.
+  if [[ "$CODEX_HISTORY_ANCHOR_HOME" == "$PRIMARY_CODEX_HOME" && "$account_home" != "$PRIMARY_CODEX_HOME" ]] &&
+      ! shared_history_links_ready "$PRIMARY_CODEX_HOME" &&
+      ! profile_transition_is_busy account1 "$PRIMARY_CODEX_HOME"; then
+    CODEX_PRESERVE_DEST_SIDEBAR=1 prepare_profile_login_storage_for_launch "$PRIMARY_CODEX_HOME" || return $?
+  fi
   seed_shared_history_from_home "$CODEX_HISTORY_ANCHOR_HOME"
   seed_shared_history_from_home "$account_home"
   prepare_profile_login_storage "$account_home"
@@ -9448,6 +9501,7 @@ main() {
     launch-account2) launch_account2 ;;
     sync-once) sync_once ;;
     sync-history-once) sync_history_once ;;
+    sync-sidebar) sync_shared_sidebar ;;
     storage-review-layout) storage_review_layout "${2:-status}" "${3:-account1}" ;;
     sync-account) sync_account "${2:-}" ;;
     sync-account-for-launch) sync_account_for_launch "${2:-}" ;;
@@ -9458,7 +9512,7 @@ main() {
     restore-thread-models-home) restore_default_thread_model_providers_for_home "${2:-}" "no-backup" ;;
     sync-loop) sync_loop ;;
     sync-history-loop) sync_history_loop ;;
-    init-account) init_account "${2:-}" ;;
+    init-account) init_account "${2:-}" "${3:-}" ;;
     init-shared-account) init_shared_account "${2:-}" ;;
     launch-account) launch_account "${2:-}" "${3:-}" ;;
     launch-account-nosync) CODEX_PRELAUNCH_SYNC=0 launch_account "${2:-}" "${3:-}" ;;
